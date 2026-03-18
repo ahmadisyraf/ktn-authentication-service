@@ -1,0 +1,49 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "ktn-authentication-service",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-03-10",
+	"observability": {
+		"enabled": true,
+	},
+	"compatibility_flags": ["nodejs_compat"],
+	"services": [
+		{ "binding": "CUSTOMER_SERVICE", "service": "ktn-customer-service" },
+		{ "binding": "GATEWAY", "service": "ktn-gateway" },
+	],
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mydb",
+			"database_id": "9f22b5ab-8647-492e-8b06-4bf33587f78e",
+		},
+	],
+	"vars": {
+		"ENVIRONMENT": "production",
+		"GATEWAY_SECRET_KEY": "lu&i6vywoM@s@l0y",
+		"GATEWAY_HOST": "https://ktn-gateway.isyrafmagic.workers.dev",
+		"APP_NAME": "KTN app",
+		"ALLOWED_ORIGINS": ["http://localhost:3000"],
+	},
+	"env": {
+		"development": {
+			"services": [
+				{ "binding": "CUSTOMER_SERVICE", "service": "ktn-customer-service-development" },
+				{ "binding": "GATEWAY", "service": "ktn-gateway-development" },
+			],
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "mydb",
+				},
+			],
+			"vars": {
+				"ENVIRONMENT": "development",
+				"GATEWAY_SECRET_KEY": "lu&i6vywoM@s@l0y",
+				"GATEWAY_HOST": "http://localhost:8000",
+				"APP_NAME": "KTN app",
+				"ALLOWED_ORIGINS": ["http://localhost:3000"],
+			},
+		},
+	},
+}
