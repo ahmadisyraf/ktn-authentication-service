@@ -18,6 +18,12 @@
 			"database_id": "9f22b5ab-8647-492e-8b06-4bf33587f78e",
 		},
 	],
+	"kv_namespaces": [
+		{
+			"binding": "KV",
+			"id": "d4aa1f84d7804cf2b9f8ffd466028e95",
+		},
+	],
 	"vars": {
 		"ENVIRONMENT": "production",
 		"GATEWAY_SECRET_KEY": "lu&i6vywoM@s@l0y",
@@ -35,6 +41,11 @@
 				{
 					"binding": "DB",
 					"database_name": "mydb",
+				},
+			],
+			"kv_namespaces": [
+				{
+					"binding": "CACHE",
 				},
 			],
 			"vars": {

@@ -13,6 +13,7 @@ interface Env {
 	DB: D1Database;
 	APP_NAME: string;
 	ALLOWED_ORIGINS: string[];
+	CACHE: KVNamespace;
 }
 
 export default {
@@ -97,8 +98,8 @@ export default {
 			});
 
 			const authService = new AuthService(env.DB);
-			const accessToken = await authService.generateToken(accessTokenPayload.getBody());
-			const refreshToken = await authService.generateToken(refreshTokenPayload.getBody());
+			const accessToken = authService.generateToken(accessTokenPayload.getBody());
+			const refreshToken = authService.generateToken(refreshTokenPayload.getBody());
 
 			_redirect.searchParams.set('accessToken', accessToken);
 			_redirect.searchParams.set('refreshToken', refreshToken);
@@ -193,12 +194,81 @@ export default {
 
 			const authService = new AuthService(env.DB);
 			try {
-				authService.verifyToken(accessToken);
+				const jwtPayload = authService.verifyToken(accessToken);
+				return Response.json(jwtPayload, { status: HttpStatus.OK });
+			} catch (error) {
+				return Response.json(error, { status: HttpStatus.Unauthorized });
+			}
+		} else if (pathname == '/revokeToken' && request.method == 'POST') {
+			let body = { refreshToken: 'string' };
+
+			try {
+				body = await request.json();
 			} catch {
-				return Response.json('Failed to verify', { status: HttpStatus.Unauthorized });
+				return Response.json('Request body cannot be empty', { status: HttpStatus.BadRequest });
 			}
 
-			return Response.json('OK', { status: HttpStatus.OK });
+			const refreshToken = body.refreshToken;
+			if (!refreshToken) {
+				return Response.json('Refresh token required', { status: HttpStatus.BadRequest });
+			}
+
+			const authService = new AuthService(env.DB);
+
+			let payload;
+			try {
+				payload = authService.verifyToken(refreshToken) as JwtPayload;
+			} catch (error) {
+				return Response.json(error, { status: HttpStatus.BadRequest });
+			}
+
+			const now = Math.floor(Date.now() / 1000);
+			const remainingTTL = payload.exp - now;
+
+			await env.CACHE.put(refreshToken, JSON.stringify(payload), { expirationTtl: remainingTTL });
+
+			return Response.json('Token revoked', { status: HttpStatus.OK });
+		} else if (pathname == '/refreshToken' && request.method == 'POST') {
+			let body: { refreshToken: string };
+
+			try {
+				body = await request.json();
+			} catch {
+				return Response.json('Request body cannot empty', { status: HttpStatus.OK });
+			}
+
+			const refreshToken = body.refreshToken;
+			if (!refreshToken) {
+				return Response.json('Refresh token required', { status: HttpStatus.BadRequest });
+			}
+
+			const authService = new AuthService(env.DB);
+
+			let payload: JwtPayload;
+			try {
+				payload = (await authService.verifyToken(refreshToken)) as JwtPayload;
+			} catch (error) {
+				return Response.json(error, { status: HttpStatus.BadRequest });
+			}
+
+			const tokenType = payload.type;
+			if (tokenType !== 'refresh') {
+				return Response.json('Please provide refresh token', { status: HttpStatus.BadRequest });
+			}
+
+			const isRefreshTokenBlacklisted = await env.CACHE.get(refreshToken);
+			if (isRefreshTokenBlacklisted) {
+				return Response.json('Cannot use revoked token', { status: HttpStatus.BadRequest });
+			}
+
+			const accessTokenPayload = new JwtPayload({
+				userId: payload.sub,
+				email: payload.email,
+			});
+
+			const accessToken = authService.generateToken(accessTokenPayload.getBody());
+
+			return Response.json({ accessToken }, { status: HttpStatus.OK });
 		}
 
 		return new Response('Not found', { status: HttpStatus.NotFound });

@@ -9,7 +9,7 @@ export default class AuthService {
 		this.database = database;
 	}
 
-	async generateToken(jwtPayload: JwtPayloadResponse) {
+	generateToken(jwtPayload: JwtPayloadResponse) {
 		return jwt.sign(jwtPayload, 'private key', { algorithm: 'HS256' });
 	}
 
